@@ -123,8 +123,9 @@ mark{background:var(--mark);color:var(--sp-text);border-radius:3px;padding:0 2px
 .suchkarte{background:var(--sp-panel);border:1px solid var(--sp-line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px}
 .suchkarte > label{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--sp-muted)}
 .suchfeld{display:flex;align-items:center;gap:10px;border:1.5px solid var(--sp-line2);border-radius:10px;padding:0 14px;min-height:54px}
-.suchfeld:focus-within{border-color:var(--sp-app-dunkel)}
-.suchfeld input{flex-grow:1;min-width:0;border:0;outline-offset:6px;font-size:18px;color:var(--sp-text);background:transparent;height:46px}
+.suchfeld:focus-within{border-color:var(--sp-app-dunkel);outline:3px solid var(--sp-app-dunkel);outline-offset:2px}
+.suchfeld input:focus-visible{outline:none}
+.suchfeld input{flex-grow:1;min-width:0;border:0;font-size:18px;color:var(--sp-text);background:transparent;height:46px}
 .jahre{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .jahre .filtername{flex:none;width:110px;font-size:15px;color:var(--sp-muted)}
 .jahr{min-height:44px;min-width:64px;padding:0 16px;background:var(--sp-panel);border:1.5px solid var(--sp-line2);border-radius:999px;font-size:16px;color:var(--sp-text)}
@@ -237,7 +238,7 @@ mark.sus-ok{background:#eef1f3;color:inherit;border-radius:4px;padding:0 3px}
 .pr-zahl{font-size:15px;text-align:right;font-weight:600;white-space:nowrap}
 .pr-fakt{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid #eef1f3}
 .pr-fakt:last-child{border-bottom:0}
-.pr-fakt strong{text-align:right;white-space:pre-line}
+.pr-fakt strong{flex-shrink:0;max-width:65%;text-align:right;white-space:pre-line}
 .pr-notiz{background:#f7f8f9;border-radius:10px;padding:12px 16px;font-size:15px;margin-top:18px}
 .ab-sort{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ab-zeile{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:18px;align-items:start;padding:16px 0;border-bottom:1px solid #eef1f3}
@@ -408,7 +409,7 @@ mark.sus-ok{background:#eef1f3;color:inherit;border-radius:4px;padding:0 3px}
         <div class="kfrage"><p class="lab">Frage</p>
           <div id="kFragen" role="radiogroup" aria-label="Frage"></div>
           <label class="kmeta" for="kFrageText" style="display:block;margin-top:8px">Frage an ChatGPT</label>
-          <textarea id="kFrageText" rows="3"></textarea>
+          <textarea id="kFrageText" rows="4"></textarea>
           <div id="kFallBox" hidden><label class="kmeta" for="kMeinFall" style="display:block;margin:8px 0 0">Mein Fall in ein paar Sätzen</label><textarea id="kMeinFall" rows="4"></textarea></div>
         </div>
       </form>
@@ -707,9 +708,9 @@ mark.sus-ok{background:#eef1f3;color:inherit;border-radius:4px;padding:0 3px}
 
   /* ---------- Suche: Wörter, Markieren ---------- */
   const klein = s => String(s).toLowerCase();
-  /** Eingabe → Suchwörter: Leerzeichen trennt, „…“ hält zusammen; Teilwörter, Groß/Klein egal */
+  /** Eingabe → Suchwörter: Leerzeichen trennt, „…“ hält zusammen (ein einzelnes Anführungszeichen beim Tippen zählt nicht); Teilwörter, Groß/Klein egal */
   function woerterAus(q) {
-    const w = []; String(q).replace(/"([^"]+)"|„([^“”]+)[“”]|(\S+)/g, (m, a, b, c) => { const x = sauber(a || b || c); if (x.length >= 2) w.push(x); return ''; });
+    const w = []; String(q).replace(/"([^"]+)"|„([^“”]+)[“”]|(\S+)/g, (m, a, b, c) => { const x = sauber(a || b || c.replace(/^["„“”]+|["„“”]+$/g, '')); if (x.length >= 2) w.push(x); return ''; });
     return w;
   }
   /** Text → Teile mit markierten Fundstellen [{ t, hit }] */
@@ -802,7 +803,7 @@ mark.sus-ok{background:#eef1f3;color:inherit;border-radius:4px;padding:0 3px}
   /** „Untersucht“ heißt gemessen, nicht nur erwähnt: Der Satz muss von einer Probe, einer Messung oder einem Ergebnis sprechen … */
   const HINWEIS_MESSUNG = /probe|beprob|entnommen|entnahme|gemessen|messung|messwert|analy|labor|nachgewiesen|nachweis|gehalt(?:e|es|s)?(?![a-zäöüß])|konzentration|µg|mg\/|ng\/|(?<![a-zäöüß])kbe(?![a-zäöüß])|bestimmungsgrenze|richtwert|grenzwert|zuordnungswert|überschr[ei]|unterschr[ei]|untersuch[^.]{0,60}(?<![a-zäöüß])auf(?![a-zäöüß])|(?<![a-zäöüß])auf(?![a-zäöüß])[^.]{0,80}untersuch/i;
   /** … und darf nicht sagen, dass es unterblieb oder erst empfohlen wird. „Nicht nachgewiesen“ ist ein Ergebnis und zählt. */
-  const UNTERBLIEBEN = /nicht\s+(?:\S+\s+){0,1}(?:untersucht|beprobt|analysiert|gemessen|bestimmt|entnommen|beauftragt|durchgeführt)|nicht\s+(?:erforderlich|notwendig|Gegenstand|Bestandteil|möglich)|verzichtet|abgesehen(?!\s+von)|entfällt|entfiel|keine\s+(?:\S+\s+){0,2}(?:Beprobung|Untersuchung|Analyse|Analytik|Messung)(?![a-zäöüß])|keine\s+(?:\S+\s+){0,2}Proben?\s+(?:\S+\s+){0,2}(?:entnommen|genommen|gezogen)|ohne\s+(?:Beprobung|Untersuchung|Analyse|Analytik)|empfehlen|empfohlen|empfiehlt|(?:ist|sind|wäre[n]?)\s+(?:\S+\s+){0,8}zu\s+(?:prüfen|untersuchen|beproben|analysieren)/i;
+  const UNTERBLIEBEN = /nicht\s+(?:\S+\s+){0,1}(?:untersucht|beprobt|analysiert|gemessen|bestimmt|entnommen|genommen|gezogen|beauftragt|durchgeführt)|erfolgten?\s+nicht(?=\s*(?:[.;,]|$))|nicht\s+(?:erforderlich|notwendig|Gegenstand|Bestandteil|möglich)|verzichtet|abgesehen(?!\s+von)|entfällt|entfiel|keine\s+(?:\S+\s+){0,2}(?:Beprobung|Untersuchung|Analyse|Analytik|Messung)(?![a-zäöüß])|keine\s+(?:\S+\s+){0,2}Proben?\s+(?:\S+\s+){0,2}(?:entnommen|genommen|gezogen)|ohne\s+(?:Beprobung|Untersuchung|Analyse|Analytik)|empfehlen|empfohlen|empfiehlt|(?:ist|sind|wäre[n]?)\s+(?:\S+\s+){0,8}zu\s+(?:prüfen|untersuchen|beproben|analysieren)/i;
   const ZAHLWORT = { eine: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwölf: 12,
     dreizehn: 13, vierzehn: 14, fünfzehn: 15, sechzehn: 16, siebzehn: 17, achtzehn: 18, neunzehn: 19, zwanzig: 20 };
   const PROBEN_ZAHL = /(?<![\dA-Za-zÄÖÜäöüß.,])(\d{1,3}|[Ee]ine|[Zz]wei|[Dd]rei(?:zehn)?|[Vv]ier(?:zehn)?|[Ff]ünf(?:zehn)?|[Ss]ech(?:s|zehn)|[Ss]ieb(?:en|zehn)|[Aa]cht(?:zehn)?|[Nn]eun(?:zehn)?|[Zz]ehn|[Ee]lf|[Zz]wölf|[Zz]wanzig)\s+(?:(?:weitere[nr]?|zusätzliche[nr]?|orientierende[nr]?|verschiedene[nr]?)\s+)?((?:[A-ZÄÖÜ][A-Za-zäöüß-]*)?[Pp]roben?)(?![a-zäöüß])/g;
@@ -1076,6 +1077,7 @@ mark.sus-ok{background:#eef1f3;color:inherit;border-radius:4px;padding:0 3px}
     + 'niederlassung filiale zentrale abteilung schadenabteilung schaden brandschaden wasserschaden leitungswasserschaden sturmschaden elementarschaden '
     + 'einbruchschaden postfach bad am an auf im in der die das den dem des zum zur von vom bei hd firma fa').split(' '));
   const STR_WORT = /^(?:Stra(?:ß|ss)e|Str\.?|Weg|Allee|Platz|Ring|Gasse|Damm|Ufer|Pfad|Chaussee|Steig|Markt)$/;
+  const VOR_STRASSE = /^(?:am|an|im|in|auf|zum|zur|beim|vor|hinter|unter)$/i;   // „Am Markt 5“, „Im Weg 3“: das Wort davor gehört zum Straßennamen
   const STR_ENDE = /(?:stra(?:ß|ss)e|str\.?|weg|allee|platz|ring|gasse|damm|ufer|pfad|chaussee|steig|stieg|graben|wall|kamp|markt)$/i;
   const HAUSNR = /^\d{1,4}\s?[a-zA-Z]?(?:[-–/]\d{1,4}[a-zA-Z]?)?,?$/;
   const grossWort = t => /^[A-ZÄÖÜ]/.test(t) && (t.match(/[A-Za-zÄÖÜäöüß]/g) || []).length >= 3;
@@ -1114,7 +1116,7 @@ mark.sus-ok{background:#eef1f3;color:inherit;border-radius:4px;padding:0 3px}
         for (let j = i + 1; j < tok.length && grossWort(tok[j]) && !KEIN_NAME.has(klein(tok[j])); j++) aus.push({ wort: tok[j].replace(/\.$/, ''), ph });
         continue;
       }
-      if (STR_WORT.test(t) && i > 0 && grossWort(tok[i - 1]) && !KEIN_NAME.has(klein(tok[i - 1]))) { aus.push({ wort: tok[i - 1] + ' ' + t, hausnr: true, ph }); continue; }
+      if (STR_WORT.test(t) && i > 0 && (grossWort(tok[i - 1]) && !KEIN_NAME.has(klein(tok[i - 1])) || VOR_STRASSE.test(tok[i - 1]))) { aus.push({ wort: tok[i - 1] + ' ' + t, hausnr: true, ph }); continue; }
       if (HAUSNR.test(t) && i > 0) nachStrasse = true;
       if (!grossWort(t) || KEIN_NAME.has(klein(t)) || STR_WORT.test(t)) continue;
       const strasse = STR_ENDE.test(t) || HAUSNR.test(nach);
@@ -1185,7 +1187,7 @@ mark.sus-ok{background:#eef1f3;color:inherit;border-radius:4px;padding:0 3px}
     let t = text.replace(E.re, (m, ...g) => {
       const i = g.findIndex((x, j) => j < E.teile.length && x !== undefined), teil = E.teile[i];
       if (!teil) return m;
-      if (teil.wort && !/^[A-ZÄÖÜ]/.test(m)) return m;
+      if (teil.wort && !/^[A-ZÄÖÜ]/.test(m) && !(/\s/.test(teil.wort) && /\d/.test(m))) return m;   // klein nur bei „am Markt 5“ (mit Hausnummer)
       n++; return '[' + teil.ph + ']';
     });
     t = t.replace(PH_DOPPELT, (m, p) => { n -= (m.match(PH_RE) || []).length - 1; return '[' + p + ']'; });
@@ -1767,11 +1769,12 @@ mark.sus-ok{background:#eef1f3;color:inherit;border-radius:4px;padding:0 3px}
 
   /** Beim Kopieren eines Absatzes (oder Abschnitts): Namen und Adressen aus dem frisch gelesenen Berichtskopf und die Wörter des
       Projektordners durch Platzhalter ersetzen (wie 0.3.0). Kopfwörter, die Fachwörter sind („Schimmel“), bleiben stehen.
-      → { t, n, platzhalter: [Namen] } */
+      → { t, n, platzhalter: [Namen], bleibt: [Kopfwörter, die im Text stehen bleiben] } */
   function absatzErsetzen(text, kopf, projekt, fach) {
     const E = ersetzerBauen(kopf ? [kopf] : [], projekt ? [projekt] : [], fach);
     const r = ersetzen(String(text), E);
-    return { t: r.t, n: r.n, platzhalter: [...new Set((r.t.match(PH_RE) || []))] };
+    return { t: r.t, n: r.n, platzhalter: [...new Set((r.t.match(PH_RE) || []))],
+      bleibt: [...new Set(stellenIn(r.t, E.kollisionen).filter(s => s.art === 'kopf').map(s => s.t))] };
   }
 
   /** „So machen wir es meist“: Zahlen aus den passenden Fällen (nur gezählt, nicht bewertet).
@@ -1782,11 +1785,11 @@ mark.sus-ok{background:#eef1f3;color:inherit;border-radius:4px;padding:0 3px}
     aus.von = Math.min(...faelle.map(f => f.jahr)); aus.bis = Math.max(...faelle.map(f => f.jahr));
     for (const P of PARAMETER) { const c = faelle.filter(f => f.params[P.id]).length; if (c) aus.params.push({ id: P.id, name: P.name, n: c }); }
     aus.params.sort((a, b) => b.n - a.n || PARAMETER.findIndex(P => P.id === a.id) - PARAMETER.findIndex(P => P.id === b.id));
-    // Proben je Fall und Art (Summe der Probenzahlen eines Falls), „meist“ = mittlere Hälfte
+    // Proben je Fall und Art („1 Wischprobe“ und „2 Wischproben“ sind eine Art; Summe der Probenzahlen eines Falls), „meist“ = mittlere Hälfte
     const jeArt = new Map();
-    for (const f of faelle) { const s = new Map(); for (const t of f.tags) if (t.n) s.set(t.art, (s.get(t.art) || 0) + t.n); for (const [art, z] of s) { if (!jeArt.has(art)) jeArt.set(art, []); jeArt.get(art).push(z); } }
+    for (const f of faelle) { const s = new Map(); for (const t of f.tags) if (t.n) { const art = t.art.replace(/probe$/, 'proben'); s.set(art, (s.get(art) || 0) + t.n); } for (const [art, z] of s) { if (!jeArt.has(art)) jeArt.set(art, []); jeArt.get(art).push(z); } }
     const viertel = (l, q) => l[Math.min(l.length - 1, Math.max(0, Math.round(q * (l.length - 1))))];
-    aus.proben = [...jeArt].map(([art, l]) => { l.sort((a, b) => a - b); return { art, von: l.length >= 4 ? viertel(l, 0.25) : l[0], bis: l.length >= 4 ? viertel(l, 0.75) : l[l.length - 1], faelle: l.length }; })
+    aus.proben = [...jeArt].map(([art, l]) => { l.sort((a, b) => a - b); const bis = l.length >= 4 ? viertel(l, 0.75) : l[l.length - 1]; return { art: bis === 1 ? art.replace(/n$/, '') : art, von: l.length >= 4 ? viertel(l, 0.25) : l[0], bis, faelle: l.length }; })
       .sort((a, b) => b.faelle - a.faelle || (a.art < b.art ? -1 : 1));
     const formen = new Map(); for (const f of faelle) for (const form of new Set(f.deutsch.map(b => b.form).filter(Boolean))) formen.set(form, (formen.get(form) || 0) + 1);
     aus.formen = [...formen].map(([form, c]) => ({ form, n: c })).sort((a, b) => b.n - a.n || (a.form < b.form ? -1 : 1));
@@ -1810,8 +1813,9 @@ mark.sus-ok{background:#eef1f3;color:inherit;border-radius:4px;padding:0 3px}
 <script id="lexikit-app">
 /* LexiKit – Oberfläche. Liest das Archiv, hält den Index im Speicher, schreibt nur nach _LexiKit (Funktion schreibe). */
 'use strict';
-const APP_VERSION = '0.4.2';
+const APP_VERSION = '0.4.3';
 const AENDERUNGEN = [
+  ['0.4.3', '29.12.2026', 'Durchsicht der ganzen App. Einlesen: Berichte, die während des Speicherns gelesen wurden, gehen nicht mehr verloren; ein unterbrochenes Einlesen heißt nicht mehr „fertig“ und lässt sich fortsetzen; ist das Archiv kurz nicht da oder eine Datei gerade nicht lesbar, bleibt der bisherige Stand; „Alle Berichte neu einlesen“ macht nach „Anhalten“ an derselben Stelle weiter. Kopieren: Straßen wie „Am Markt 5“ werden ersetzt; steht ein Kopfwort noch im Text, weil es ein Fachwort ist („Schimmel“), sagt LexiKit das jetzt. Formular „Vorbild/So nicht mehr“: Getipptes bleibt stehen. „So machen wir es meist“ zählt „1 Wischprobe“ und „2 Wischproben“ zusammen; „Untersuchung auf Asbest erfolgte nicht“ zählt nicht als untersucht. Pfade mit Anführungszeichen (aus „Als Pfad kopieren“) funktionieren; dazu Kleinigkeiten in Anzeige und Bedienung.'],
   ['0.4.2', '21.11.2026', 'Gleiche Namen wie in den anderen Spektron-Apps: Das Menü oben heißt „Mehr …“ (statt „⋯ Mehr“), der Link darin „💬 Rückmeldung ↗“ – „Fehler oder Wunsch melden“ steht im Tooltip (Audit Lauf 5, E8).'],
   ['0.4.1', '20.11.2026', '„⋯ Mehr“ › „Fehler oder Wunsch melden ↗“ öffnet die Rückmeldung der Suite mit Programm und Version (Audit Lauf 4, D3). Die Prüfungen laufen jetzt auch nachts, damit eine Änderung am gemeinsamen Spektron-Look in BerichtKit gleich auffällt.'],
   ['0.4.0', '19.11.2026', '„So machen wir es meist“: Über den Fällen eines Themas oder einer Suche steht, worauf meist untersucht wurde (ein Klick zeigt genau diese Fälle), wie viele Proben, welche Berichtsform und wie viele Mitteilungen üblich sind. Darunter „Unsere Absätze“ aus Sanierungsmaßnahmen, Schlussfolgerungen und Arbeitsschutz – fast gleiche Absätze zählen als einer mit mehreren Fassungen, sortiert nach „Oft verwendet“ (Kopien der letzten zwei Jahre) oder „Oft im Archiv“. „Kopieren“ setzt für Namen und Adressen aus dem Berichtskopf Platzhalter ein, „Abschnitt kopieren“ jetzt auch. Markierungen „Vorbild“ und „So nicht mehr“ mit Name und Grund; nichts wird versteckt. Einstellung „Ähnlichkeit“ unter „Mehr“. Der Index bleibt, wie er ist.'],
@@ -1824,6 +1828,7 @@ const LX_ORDNER = '_LexiKit', PFAD_STANDARD = 'C:\\Daten\\Mosaik Archivordner';
 const $ = id => document.getElementById(id);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const zahl = n => Number(n).toLocaleString('de-DE');
+const berichteN = n => n === 1 ? '1 Bericht' : zahl(n) + ' Berichte';
 const jetztIso = () => new Date().toISOString();
 const datum = iso => { try { return new Date(iso).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }); } catch (e) { return ''; } };
 const lokal = {
@@ -1858,7 +1863,7 @@ const S = {
   ansicht: 'zugang', meldungen: [],
 };
 let archivGen = 0;   // je Verbindung zu einem Archivordner eine neue Nummer – ein Einlesen der alten Verbindung ändert nichts mehr
-const L = { laeuft: null, aktiv: false, stop: false, art: '', projekte: 0, fertig: 0, gelesen: 0, neu: 0, weg: 0, fehler: [], jahr: null, ende: '' };
+const L = { laeuft: null, aktiv: false, stop: false, art: '', projekte: 0, fertig: 0, gelesen: 0, neu: 0, weg: 0, fehler: [], jahr: null, ende: '', abbruch: '', seit: '' };   // abbruch: Grund, wenn ein Fehler das Einlesen beendet hat; seit: Beginn von „Alle neu einlesen“
 
 /* ---------- Ansichten ---------- */
 function zeige(ansicht) {
@@ -1959,7 +1964,7 @@ async function laden() {
   await themenLaden(true);
   await absatzDateienLaden(); await maLaden();
   // Index je Jahr
-  S.berichte.clear(); S.kaputt = {}; S.indexStand++;
+  S.berichte.clear(); S.kaputt = {}; S.indexStand++; meldung('', '', 'laden');
   try {
     for await (const [name, h] of S.lx.entries()) {
       const m = /^lexikit-index-(\d{4})\.json$/.exec(name); if (!m || h.kind !== 'file') continue;
@@ -2040,23 +2045,29 @@ function aendFuer(jahr) { return S.aend[jahr] || (S.aend[jahr] = { neu: {}, weg:
 function merke(e) { S.berichte.set(e.pfad, e); S.indexStand++; const a = aendFuer(e.jahr); a.neu[e.pfad] = e; a.weg = a.weg.filter(w => w.pfad !== e.pfad); }
 function weg(pfad) { const b = S.berichte.get(pfad); if (!b) return; S.berichte.delete(pfad); S.indexStand++; const a = aendFuer(b.jahr); delete a.neu[pfad]; a.weg.push({ pfad, am: jetztIso() }); L.weg++; }
 /** Offene Änderungen schreiben: je Jahr Datei neu lesen, zusammenführen, schreiben, dann den Stand der Platte übernehmen */
-async function speichern() {
+let speicherKette = Promise.resolve();
+function speichern() { return (speicherKette = speicherKette.then(speichernJetzt, speichernJetzt)); }   // nie zwei gleichzeitig
+async function speichernJetzt() {
   if (!S.schreiben) return;
   for (const jahr of Object.keys(S.aend).map(Number)) {
     const a = S.aend[jahr]; if (!Object.keys(a.neu).length && !a.weg.length) continue;
     if (S.kaputt[jahr] && S.kaputt[jahr].neuer) continue;
     const name = K.indexName(jahr);
+    // Was während des Schreibens gelesen wird, sammelt sich in neu – es gehört erst zum nächsten Speichern
+    const neu = S.aend[jahr] = { neu: {}, weg: [] }, offen = pfad => !!neu.neu[pfad] || neu.weg.some(w => w.pfad === pfad);
+    const zurueck = () => { for (const [pfad, e] of Object.entries(a.neu)) if (!offen(pfad)) neu.neu[pfad] = e; for (const w of a.weg) if (!offen(w.pfad)) neu.weg.push(w); };
     try {
       let disk = K.indexLesen(await leseText(name), jahr);
-      if (disk.kaputt) { if (disk.neuer) { S.kaputt[jahr] = disk; continue; } disk = K.leererIndex(jahr); }
+      if (disk.kaputt) { if (disk.neuer) { S.kaputt[jahr] = disk; zurueck(); continue; } disk = K.leererIndex(jahr); }
       const aus = K.indexMergen(disk, a, jetztIso());
       await schreibe(name, JSON.stringify(aus, ohneCache));
-      S.aend[jahr] = { neu: {}, weg: [] }; delete S.kaputt[jahr]; meldung('', '', 'kaputt-' + jahr);
+      delete S.kaputt[jahr]; meldung('', '', 'kaputt-' + jahr); meldung('', '', 'speichern-' + jahr);
       // was andere PCs inzwischen gelesen oder entfernt haben, übernehmen
-      for (const [pfad, b] of S.berichte) if (b.jahr === jahr && !aus.berichte[pfad]) { S.berichte.delete(pfad); S.indexStand++; }
-      for (const [pfad, e] of Object.entries(aus.berichte)) { const alt = S.berichte.get(pfad); if (!alt || alt.gelesenAm !== e.gelesenAm) { S.berichte.set(pfad, e); S.indexStand++; } }
+      for (const [pfad, b] of S.berichte) if (b.jahr === jahr && !aus.berichte[pfad] && !offen(pfad)) { S.berichte.delete(pfad); S.indexStand++; }
+      for (const [pfad, e] of Object.entries(aus.berichte)) { if (offen(pfad)) continue; const alt = S.berichte.get(pfad); if (!alt || alt.gelesenAm !== e.gelesenAm) { S.berichte.set(pfad, e); S.indexStand++; } }
     } catch (e) {
-      meldung('err', `Der Index für ${jahr} ließ sich nicht speichern (${esc(e.message || e.name)}). Er wird beim nächsten Mal noch einmal geschrieben.`, 'speichern');
+      zurueck();
+      meldung('err', `Der Index für ${jahr} ließ sich nicht speichern (${esc(e.message || e.name)}). Er wird beim nächsten Mal noch einmal geschrieben.`, 'speichern-' + jahr);
     }
   }
   geaendert();
@@ -2098,13 +2109,16 @@ async function einlesen(opt) {
   if (L.aktiv) { if (opt.zeigen) zeige('einlesen'); return; }
   const gen = archivGen, veraltet = () => gen !== archivGen, archiv = S.archiv;
   let fertig; L.laeuft = new Promise(r => { fertig = r; });
-  Object.assign(L, { aktiv: true, stop: false, art: opt.alle ? 'alle' : opt.erst ? 'erst' : 'pruefen', projekte: 0, fertig: 0, gelesen: 0, neu: 0, weg: 0, fehler: [], jahr: null, ende: '', erst: !!opt.erst });
+  Object.assign(L, { aktiv: true, stop: false, art: opt.alle ? 'alle' : opt.erst ? 'erst' : 'pruefen', projekte: 0, fertig: 0, gelesen: 0, neu: 0, weg: 0, fehler: [], jahr: null, ende: '', erst: !!opt.erst, abbruch: '', seit: opt.alle ? opt.seit || jetztIso() : '' });
+  meldung('', '', 'lauf');
   if (opt.zeigen) zeige('einlesen');
   zeigeLauf();
   try {
     const projekte = [];
     for await (const [name, h] of archiv.entries()) if (h.kind === 'directory') { const p = K.projektOrdner(name); if (p) projekte.push({ name, h, jahr: p.jahr, nr: p.nr }); }
     projekte.sort((a, b) => (b.jahr - a.jahr) || (b.nr - a.nr));   // neueste zuerst
+    // kein einziger Projektordner, obwohl der Index welche kennt: Laufwerk nicht da – dann nichts aus dem Index nehmen
+    if (!projekte.length && S.berichte.size) throw new Error('Im Archivordner ist kein Projektordner zu sehen');
     L.projekte = projekte.length; zeigeLauf();
     const gesehen = new Set(projekte.map(p => p.name));
     let jahrBisher = null, zuletzt = Date.now();
@@ -2120,9 +2134,10 @@ async function einlesen(opt) {
         if (L.stop || veraltet()) { ganz = false; break; }
         const pfad = [p.name, ...d.teile].join('/'); pfade.add(pfad);
         const alt = S.berichte.get(pfad);
-        if (!opt.alle && alt && !alt.fehler && alt.stempel && alt.stempel.groesse === d.groesse && alt.stempel.geaendert === d.geaendert) continue;
+        if ((!opt.alle || (opt.seit && alt && alt.gelesenAm >= opt.seit)) && alt && !alt.fehler && alt.stempel && alt.stempel.groesse === d.groesse && alt.stempel.geaendert === d.geaendert) continue;
         const e = await leseBericht(p, d, pfad);
         if (veraltet()) { ganz = false; break; }   // Archiv inzwischen gewechselt
+        if (e.fehler && alt && !alt.fehler) { zeigeLauf(); continue; }   // gerade nicht lesbar (z. B. halb kopiert): der gelesene Stand bleibt, beim nächsten Mal noch einmal
         merke(e); L.gelesen++; if (!alt) L.neu++; anders = true;
         zeigeLauf();
       }
@@ -2138,7 +2153,7 @@ async function einlesen(opt) {
     if (!L.stop && !veraltet()) for (const [pfad, b] of S.berichte) if (!gesehen.has(b.projekt)) weg(pfad);
   } catch (e) {
     if (!veraltet()) {
-    L.fehler.push('Archivordner – ' + (e.message || e.name));
+    L.abbruch = e.message || e.name || 'Fehler';
     meldung('err', 'Das Einlesen wurde unterbrochen: ' + esc(e.message || e.name) + '. Was bis dahin gelesen war, bleibt.', 'lauf');
     }
   }
@@ -2150,21 +2165,21 @@ async function einlesen(opt) {
 
 /* ---------- Anzeige des Einlesens ---------- */
 function zeigeLauf() {
-  const anteil = L.projekte ? Math.round(100 * L.fertig / L.projekte) : 0;
-  $('einBalkenIn').style.width = (L.aktiv ? anteil : L.ende ? 100 : 0) + '%'; $('einBalken').setAttribute('aria-valuenow', String(L.aktiv ? anteil : 100));
+  const anteil = L.projekte ? Math.round(100 * L.fertig / L.projekte) : 0, halb = L.stop || L.abbruch;
+  $('einBalkenIn').style.width = (L.aktiv || halb ? anteil : L.ende ? 100 : 0) + '%'; $('einBalken').setAttribute('aria-valuenow', String(L.aktiv || halb ? anteil : 100));
   const gesamt = liste().length;
   if (L.aktiv) {
     $('einTitel').textContent = L.erst ? 'Die Berichte werden einmal eingelesen' : L.art === 'alle' ? 'Alle Berichte werden neu eingelesen' : 'Neue und geänderte Berichte werden gelesen';
-    $('einZahl').textContent = !L.projekte ? 'Projektordner werden gesucht …' : (L.erst || L.art === 'alle') ? `${zahl(L.gelesen)} Berichte gelesen` : `${zahl(L.gelesen)} neu oder geändert gelesen`;
+    $('einZahl').textContent = !L.projekte ? 'Projektordner werden gesucht …' : (L.erst || L.art === 'alle') ? `${berichteN(L.gelesen)} gelesen` : `${zahl(L.gelesen)} neu oder geändert gelesen`;
     $('einJahr').textContent = L.jahr ? 'gerade: Jahr ' + L.jahr : '';
     $('einOrdner').textContent = L.projekte ? `${zahl(L.fertig)} von ${zahl(L.projekte)} Projektordnern durchgesehen` : '';
   } else if (L.ende) {
-    $('einTitel').textContent = L.stop ? 'Einlesen angehalten' : 'Einlesen fertig';
-    $('einZahl').textContent = `${zahl(gesamt)} Berichte im Index`;
-    $('einJahr').textContent = L.stop ? '' : 'Stand ' + datum(L.ende);
-    $('einOrdner').textContent = (L.stop ? `${zahl(L.fertig)} von ${zahl(L.projekte)} Projektordnern durchgesehen. ` : '') + `Diesmal gelesen: ${zahl(L.gelesen)}` + (L.weg ? `, entfernt: ${zahl(L.weg)}` : '') + (S.schreiben ? '' : ' – nicht gespeichert (kein Schreibzugriff auf _LexiKit)');
+    $('einTitel').textContent = L.abbruch ? 'Einlesen unterbrochen' : L.stop ? 'Einlesen angehalten' : 'Einlesen fertig';
+    $('einZahl').textContent = `${berichteN(gesamt)} im Index`;
+    $('einJahr').textContent = halb ? '' : 'Stand ' + datum(L.ende);
+    $('einOrdner').textContent = (L.abbruch ? `Grund: ${L.abbruch}. ` : '') + (halb && L.projekte ? `${zahl(L.fertig)} von ${zahl(L.projekte)} Projektordnern durchgesehen. ` : '') + `Diesmal gelesen: ${zahl(L.gelesen)}` + (L.weg ? `, entfernt: ${zahl(L.weg)}` : '') + (S.schreiben ? '' : ' – nicht gespeichert (kein Schreibzugriff auf _LexiKit)');
   }
-  $('btnAnhalten').hidden = !L.aktiv; $('btnWeiter').hidden = L.aktiv || !L.stop;
+  $('btnAnhalten').hidden = !L.aktiv; $('btnWeiter').hidden = L.aktiv || !halb;
   $('btnSchonSuchen').textContent = L.aktiv ? 'Schon suchen' : 'Zur Suche';
   $('einText').hidden = !(L.erst && L.aktiv);
   $('einFehler').hidden = !L.fehler.length;
@@ -2175,10 +2190,10 @@ function zeigeLauf() {
 function standZeigen() {
   const b = $('stand'), n = liste().length;
   b.classList.remove('warn', 'lauf');
-  if (L.aktiv) { b.classList.add('lauf'); b.textContent = !L.projekte ? 'Sucht Projektordner …' : (L.erst || L.art === 'alle') ? `Liest ein: ${zahl(L.gelesen)} Berichte` + (L.jahr ? ' · ' + L.jahr : '') : `Prüft auf neue Berichte … ${zahl(L.fertig)} von ${zahl(L.projekte)}`; }
+  if (L.aktiv) { b.classList.add('lauf'); b.textContent = !L.projekte ? 'Sucht Projektordner …' : (L.erst || L.art === 'alle') ? `Liest ein: ${berichteN(L.gelesen)}` + (L.jahr ? ' · ' + L.jahr : '') : `Prüft auf neue Berichte … ${zahl(L.fertig)} von ${zahl(L.projekte)}`; }
   else {
-    const nF = S.faelle ? S.faelle.length : null, vorn = (nF == null ? '' : (nF === 1 ? '1 Fall' : zahl(nF) + ' Fälle') + ' · ') + zahl(n) + ' Berichte';   // Fälle erst, wenn sie gebaut sind
-    if (!S.schreiben) { b.classList.add('warn'); b.textContent = vorn + ' · nur in dieser Sitzung'; } else b.textContent = vorn + ' · aktuell';
+    const nF = S.faelle ? S.faelle.length : null, vorn = (nF == null ? '' : (nF === 1 ? '1 Fall' : zahl(nF) + ' Fälle') + ' · ') + berichteN(n);   // Fälle erst, wenn sie gebaut sind
+    if (!S.schreiben) { b.classList.add('warn'); b.textContent = vorn + ' · nur in dieser Sitzung'; } else if (L.stop || L.abbruch) { b.classList.add('warn'); b.textContent = vorn + (L.abbruch ? ' · Einlesen unterbrochen' : ' · Einlesen angehalten'); } else b.textContent = vorn + ' · aktuell';
   }
   b.title = 'Einlesen ansehen';
 }
@@ -2211,7 +2226,8 @@ function renderChips() {
 }
 function markiertHtml(text, woerter) { return K.markiere(text, woerter).map(t => t.hit ? `<mark>${esc(t.t)}</mark>` : esc(t.t)).join(''); }
 /** Pfad auf dem PC aus der Einstellung (der Browser kennt ihn nicht) */
-function pfadBasis() { return (lokal.get('lexikit-pfad') || PFAD_STANDARD).trim().replace(/[\\/]+$/, ''); }
+const ohneAnf = p => String(p).trim().replace(/^["„“”]+|["„“”]+$/g, '').trim();   // „Als Pfad kopieren“ im Explorer setzt Anführungszeichen
+function pfadBasis() { return (ohneAnf(lokal.get('lexikit-pfad') || '') || PFAD_STANDARD).replace(/[\\/]+$/, ''); }
 function winPfad(rel) { return pfadBasis() + '\\' + rel.split('/').join('\\'); }
 function fileUrl(win) {
   const t = win.replace(/\\/g, '/');
@@ -2241,7 +2257,7 @@ function renderTreffer() {
     $('profil').hidden = true; $('absaetze').hidden = true;
     S.treffer = [];
     $('ergebnisZeile').textContent = liste().length ? 'Wähle ein Thema, beschreibe den Fall oder wähle unter „Untersucht auf“.' : 'Noch keine Berichte eingelesen.';
-    box.innerHTML = ''; $('btnMehrTreffer').hidden = true; return;
+    box.innerHTML = ''; auswahlZeigen(); $('btnMehrTreffer').hidden = true; return;
   }
   const r = K.sucheFaelle(faelle(), { thema: a.themaW, woerter: a.woerter, jahr: S.wahl.jahr, parameter: S.wahl.parameter });
   S.treffer = r.treffer;
@@ -2250,7 +2266,7 @@ function renderTreffer() {
   $('ergebnisZeile').textContent = n === 0 ? 'Kein Fall gefunden' : `${n === 1 ? '1 Fall' : zahl(n) + ' Fälle'} · ${r.begriffe ? 'ähnlichste zuerst' : 'neueste zuerst'}`;
   if (!n) {
     box.innerHTML = `<div class="leer">Dazu gibt es in den eingelesenen Berichten keinen Fall${S.wahl.jahr ? ' aus ' + esc(S.wahl.jahr) : ''}.${L.aktiv ? ' Das Einlesen läuft noch – später noch einmal schauen.' : ''}${a.woerter.length > 1 || (a.thema && a.woerter.length) ? ' Jedes Wort muss im Fall vorkommen – mit weniger Wörtern findet sich mehr.' : ''}${S.wahl.parameter.length ? ' Der Filter „Untersucht auf“ ist gesetzt.' : ''}</div>`;
-    $('btnMehrTreffer').hidden = true; return;
+    auswahlZeigen(); $('btnMehrTreffer').hidden = true; return;
   }
   box.innerHTML = r.treffer.slice(0, S.zeigeN).map(t => fallKarte(t, a.marken)).join('');
   auswahlZeigen();
@@ -2547,7 +2563,7 @@ function absaetzeNeu(nurFamilien) {
   setTimeout(schritt, 0);
   absaetzeZeigen();
 }
-function absaetzeZeigen() { if (S.ansicht === 'suche') renderAbsaetze(); else if (S.ansicht === 'absatz') renderFamilie(); else if (S.ansicht === 'aehnlichkeitSeite') renderStufen(); }
+function absaetzeZeigen() { if (S.ansicht === 'suche') renderAbsaetze(); else if (S.ansicht === 'absatz') familieAuffrischen(); else if (S.ansicht === 'aehnlichkeitSeite') renderStufen(); }
 const suchTitel = a => [a.thema ? a.thema.name : '', a.woerter.length ? '„' + S.wahl.q.trim() + '“' : ''].filter(Boolean).join(' + ');
 
 /** Praxisprofil über den Fällen – gezählt aus den „Untersucht“-Schildchen und den Fällen; der Filter „Untersucht auf“ verändert es nicht */
@@ -2627,6 +2643,7 @@ function renderAbsaetze() {
 
 /** Einen Absatz kopieren: genau die neueste Stelle dieser Fassung, wie geschrieben; Namen und Adressen aus dem frisch gelesenen
     Berichtskopf und dem Projektordner durch Platzhalter ersetzt. Keine Vorschau, keine Sperre – der Text bleibt im Büro. */
+const bleibtText = w => w.length ? ` ${w.map(x => '„' + esc(x) + '“').join(', ')} ${w.length === 1 ? 'steht' : 'stehen'} auch im Berichtskopf oder Projektordner und ${w.length === 1 ? 'wurde' : 'wurden'} nicht ersetzt, weil es ${w.length === 1 ? 'ein Fachwort ist' : 'Fachwörter sind'} – bitte prüfen, ob ein Name gemeint ist.` : '';
 async function fassungKopieren(id) {
   const F = S.abs.A && S.abs.A.von.get(id); if (!F) return;
   const v = F.neu; let kopf = null;
@@ -2636,8 +2653,9 @@ async function fassungKopieren(id) {
   const ev = { id: K.neueId(), w: F.schluessel, am: jetztIso() };   // gezählt für genau diese Fassung
   S.abs.kopien.push(ev); S.abs.ausstehend.kopien.push(ev); standNeu(); absaetzeZeigen();
   speichernAbs('kopien');
-  toast(!kopf || !kopf.length ? `Kopiert. Der Berichtskopf ließ sich ${kopf ? 'nicht erkennen' : 'nicht lesen'} – nur Wörter des Projektordners wurden ersetzt. Bitte Namen und Adressen selbst prüfen.`
-    : r.n ? `Kopiert – ${esc(r.platzhalter.join(', '))} eingesetzt. Namen, die nicht im Berichtskopf stehen, bitte selbst prüfen.` : 'Kopiert. Im Absatz steht kein Name und keine Adresse aus dem Berichtskopf.', 6000);
+  toast((!kopf || !kopf.length ? `Kopiert. Der Berichtskopf ließ sich ${kopf ? 'nicht erkennen' : 'nicht lesen'} – nur Wörter des Projektordners wurden ersetzt. Bitte Namen und Adressen selbst prüfen.`
+    : r.n ? `Kopiert – ${esc(r.platzhalter.join(', '))} eingesetzt. Namen, die nicht im Berichtskopf stehen, bitte selbst prüfen.` : 'Kopiert.' + (r.bleibt.length ? '' : ' Im Absatz steht kein Name und keine Adresse aus dem Berichtskopf.'))
+    + bleibtText(r.bleibt), r.bleibt.length ? 9000 : 6000);
 }
 function faelleZeigen(projekte, F, zurueck) {
   S.wahl.nur = { projekte: [...projekte], klasse: F.k, titel: `${faelleN(projekte.size)} mit dem Absatz „${kurz(F.neu.p, 90)}“`, zurueck: zurueck ? Object.assign({}, zurueck) : null };
@@ -2725,6 +2743,14 @@ function renderFamilie() {
     <section class="karte"><div class="lab">Wo es gespeichert ist</div><p style="margin:10px 0 0;font-size:15px">Gezählt wird bei jedem Start aus dem Index. Gespeichert werden nur die Kopier-Zähler und die Markierungen des Büros mit Name, Datum und Grund – in <strong>_LexiKit</strong>, wie die Themenliste.</p></section>`;
 }
 function markFormWerte() { const f = S.abs.form; if (!f) return; if ($('mWer')) f.wer = $('mWer').value; if ($('mWarum')) f.warum = $('mWarum').value; if ($('mStatt')) f.statt = $('mStatt').value; }
+/** Aus dem Hintergrund neu zeigen: Was im Formular schon steht, und der Cursor darin, bleiben */
+function familieAuffrischen() {
+  const f = S.abs.form, el = document.activeElement;
+  if (f && el && el.closest('#markForm')) f.fokus = { id: el.id, a: el.selectionStart, e: el.selectionEnd };
+  markFormWerte(); renderFamilie();
+  const m = f && f.fokus, x = m && m.id && $(m.id); if (!x) return;
+  f.fokus = null; x.focus({ preventScroll: true }); if (m.a != null) x.setSelectionRange(m.a, m.e);
+}
 async function markeSpeichern() {
   const f = S.abs.form; if (!f || f.laeuft) return;
   markFormWerte(); f.fehler = '';
@@ -2822,8 +2848,9 @@ function formZahl() {
     $('themaZahl').textContent = 'Findet jetzt: ' + faelleText(K.zaehleFaelle(faelle(), w));
   }, 200);
 }
+const themaNameAlt = () => (aktiveThemen().find(t => S.form && t.id === S.form.id) || { name: K.sauber($('themaName').value) }).name;   // gelöscht wird das gespeicherte Thema, nicht das Getippte
 async function themaSpeichern(loeschen) {
-  const name = K.sauber($('themaName').value), woerter = $('themaWoerter').value.split('\n').map(K.sauber).filter(Boolean);
+  const name = loeschen ? themaNameAlt() : K.sauber($('themaName').value), woerter = $('themaWoerter').value.split('\n').map(K.sauber).filter(Boolean);
   $('themaFehler').textContent = '';
   if (!loeschen && name.length < 2) { $('themaFehler').textContent = 'Der Name braucht mindestens zwei Zeichen.'; return; }
   if (!S.schreiben) { $('themaFehler').textContent = 'Themen können gerade nicht gespeichert werden – LexiKit darf nicht in _LexiKit schreiben.'; return; }
@@ -2867,6 +2894,7 @@ async function archivWaehlen() {
 }
 async function archivWechseln(h) {
   await laufStoppen();   // erst das Einlesen des alten Archivs beenden, dann den Stand leeren
+  await speicherKette.catch(() => {});   // auch ein Speichern über „Schreiben erlauben“ erst zu Ende bringen
   archivNr++;            // laufendes Schreiben von Zählern/Markierungen bleibt im alten _LexiKit …
   await Promise.all(Object.values(S.abs.kette));   // … und wird noch zu Ende gebracht (wirft nie)
   S.archiv = h; S.lx = null; S.berichte.clear(); S.indexStand++; S.aend = {}; S.themen = null; S.meldungen = []; S.offen.clear(); S.mehrTags.clear(); S.auswahl = []; S.kopie = null;
@@ -2883,7 +2911,7 @@ function verdrahten() {
   $('btnSchreibenErlauben').onclick = async () => { if (await schreibenPruefen(true)) { await themenLaden(true); await speichern(); } zeigeEinstellungen(); standZeigen(); };
   $('btnSchonSuchen').onclick = () => zeige('suche');
   $('btnAnhalten').onclick = () => { L.stop = true; $('btnAnhalten').textContent = 'Hält an …'; setTimeout(() => { $('btnAnhalten').textContent = 'Anhalten'; }, 1500); };
-  $('btnWeiter').onclick = () => einlesen({ alle: false, erst: L.erst, zeigen: true });
+  $('btnWeiter').onclick = () => einlesen({ alle: L.art === 'alle', seit: L.seit, erst: L.erst, zeigen: true });
   $('stand').onclick = () => zeige('einlesen');
   document.querySelectorAll('[data-zurueck]').forEach(b => { b.onclick = () => zeige(S.archiv && S.lx ? 'suche' : 'zugang'); });
   document.querySelector('.mehr-pop').onclick = e => {
@@ -2898,17 +2926,18 @@ function verdrahten() {
     else if (was === 'ueber') zeige('ueberLexi');
   };
   document.addEventListener('click', e => { if ($('mehr').open && !e.target.closest('#mehr')) $('mehr').open = false; });
-  $('btnPfadSpeichern').onclick = () => { const v = $('pfadBasis').value.trim(); if (!v) return; lokal.set('lexikit-pfad', v); toast('Pfad gespeichert (nur für diesen PC).', 3000); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('mehr').open) { $('mehr').open = false; $('mehr').querySelector('summary').focus(); } });
+  $('btnPfadSpeichern').onclick = () => { const v = ohneAnf($('pfadBasis').value); if (!v) { toast('Bitte einen Pfad eintragen – oder „Büro-Standard“ wählen.'); return; } $('pfadBasis').value = v; lokal.set('lexikit-pfad', v); toast('Pfad gespeichert (nur für diesen PC).', 3000); };
   $('btnPfadStandard').onclick = () => { $('pfadBasis').value = PFAD_STANDARD; };
   // Suche
   let qTimer = 0;
   $('q').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(() => { S.wahl.q = $('q').value; S.wahl.nur = null; S.zeigeN = 20; renderTreffer(); }, 250); });
-  $('q').addEventListener('keydown', e => { if (e.key === 'Escape') { $('q').value = ''; S.wahl.q = ''; renderTreffer(); } });
-  // Thema: antippen wählt, noch einmal antippen wählt ab; die eigenen Wörter bleiben stehen
-  const themaKlick = e => { const b = e.target.closest('[data-thema]'); if (!b) return; S.wahl.nur = null; S.abs.alle = false; S.wahl.thema = S.wahl.thema === b.dataset.thema ? null : b.dataset.thema; S.zeigeN = 20; renderThemen(); renderTreffer(); const neu = document.querySelector(`[data-thema="${CSS.escape(b.dataset.thema)}"]`); if (neu) neu.focus(); };
+  $('q').addEventListener('keydown', e => { if (e.key === 'Escape') { $('q').value = ''; S.wahl.q = ''; S.wahl.nur = null; renderTreffer(); } });
+  // Thema: antippen wählt, noch einmal antippen wählt ab (aus „Fälle zeigen“ heraus führt es zurück zum Thema); die eigenen Wörter bleiben stehen
+  const themaKlick = e => { const b = e.target.closest('[data-thema]'); if (!b) return; const nur = !!S.wahl.nur; S.wahl.nur = null; S.abs.alle = false; S.wahl.thema = S.wahl.thema === b.dataset.thema && !nur ? null : b.dataset.thema; S.zeigeN = 20; renderThemen(); renderTreffer(); const neu = document.querySelector(`[data-thema="${CSS.escape(b.dataset.thema)}"]`); if (neu) neu.focus(); };
   $('themen').onclick = themaKlick; $('themenFall').onclick = themaKlick;
   $('jahre').onclick = e => { const b = e.target.closest('[data-jahr]'); if (!b) return; S.wahl.nur = null; S.wahl.jahr = b.dataset.jahr; S.zeigeN = 20; renderJahre(); renderTreffer(); };
-  const paramKlick = e => { const b = e.target.closest('[data-param]'); if (!b) return; const id = b.dataset.param, i = S.wahl.parameter.indexOf(id); if (i >= 0) S.wahl.parameter.splice(i, 1); else S.wahl.parameter.push(id); S.wahl.nur = null; S.zeigeN = 20; renderChips(); renderTreffer(); const neu = document.querySelector(`#${e.currentTarget.id} [data-param="${CSS.escape(id)}"]`); if (neu) neu.focus(); };
+  const paramKlick = e => { const b = e.target.closest('[data-param]'); if (!b) return; const id = b.dataset.param, i = S.wahl.parameter.indexOf(id); if (i < 0) S.wahl.parameter.push(id); else if (!S.wahl.nur) S.wahl.parameter.splice(i, 1); S.wahl.nur = null; S.zeigeN = 20; renderChips(); renderTreffer(); const neu = document.querySelector(`#${e.currentTarget.id} [data-param="${CSS.escape(id)}"]`); if (neu) neu.focus(); };
   $('chips').onclick = paramKlick; $('profil').onclick = paramKlick;   // Balken „Untersucht auf“ im Profil filtern wie die Schildchen
   $('btnMehrTreffer').onclick = () => { S.zeigeN += 20; renderTreffer(); };
   $('treffer').addEventListener('click', async e => {
@@ -2938,17 +2967,17 @@ function verdrahten() {
       const o = S.offen.get(projekt); if (!o) return;
       const k = f.ohne ? 'alles' : f.klassen.includes(o.tab) ? o.tab : f.klassen[0] || 'alles';
       // ab 0.4.0: je Bericht den Kopf frisch lesen und Namen/Adressen daraus durch Platzhalter ersetzen (wie beim Kopieren eines Absatzes)
-      const koepfe = new Map(), fach = K.fachwoerter(aktiveThemen()); let n = 0, ohneKopf = 0;
+      const koepfe = new Map(), fach = K.fachwoerter(aktiveThemen()); let n = 0, ohneKopf = 0; const bleibt = new Set();
       const teile = [];
       for (const x of K.bloecke(f, k)) {
         if (!koepfe.has(x.b.pfad)) { let kopf = null; try { kopf = (await berichtFrisch(x.b.pfad)).kopf; } catch (err) { kopf = null; } koepfe.set(x.b.pfad, kopf); if (!kopf || !kopf.length) ohneKopf++; }
         const r = K.absatzErsetzen(K.berichtBeschriftung(f, x.b) + (x.h ? ' · ' + x.h : '') + '\n' + x.p.join('\n'), koepfe.get(x.b.pfad), f.projekt, fach);
-        n += r.n; teile.push(r.t);
+        n += r.n; r.bleibt.forEach(w => bleibt.add(w)); teile.push(r.t);
       }
       const text = teile.join('\n\n');
       const ok = await kopiere(text);
       toast(ok ? `${f.ohne ? 'Text' : 'Abschnitt „' + esc(K.klassenName(k)) + '“'} kopiert (${zahl(text.length)} Zeichen)${n ? ` – ${n === 1 ? '1 Name oder Adresse' : n + ' Namen und Adressen'} aus dem Berichtskopf durch Platzhalter ersetzt` : ''}.`
-        + (ohneKopf ? ' Der Berichtskopf ließ sich nicht lesen – nur der Projektordner wurde ersetzt, bitte selbst prüfen.' : '') : 'Kopieren ging nicht – bitte den Text markieren und mit Strg+C kopieren.', ohneKopf ? 8000 : 5000);
+        + (ohneKopf ? ' Der Berichtskopf ließ sich nicht lesen – nur der Projektordner wurde ersetzt, bitte selbst prüfen.' : '') + bleibtText([...bleibt]) : 'Kopieren ging nicht – bitte den Text markieren und mit Strg+C kopieren.', ohneKopf || bleibt.size ? 9000 : 5000);
     }
   });
   document.addEventListener('click', e => {
@@ -2964,7 +2993,7 @@ function verdrahten() {
   $('themaForm').onsubmit = e => { e.preventDefault(); themaSpeichern(false); };
   $('btnThemaAbbrechen').onclick = formZu;
   $('themaName').oninput = formZahl; $('themaWoerter').oninput = formZahl;
-  $('btnThemaLoeschen').onclick = () => { $('themaRueckText').textContent = `Thema „${$('themaName').value}“ für alle löschen? Die Berichte bleiben unverändert.`; $('themaRueckfrage').hidden = false; $('btnLoeschenNein').focus(); };
+  $('btnThemaLoeschen').onclick = () => { $('themaRueckText').textContent = `Thema „${themaNameAlt()}“ für alle löschen? Die Berichte bleiben unverändert.`; $('themaRueckfrage').hidden = false; $('btnLoeschenNein').focus(); };
   $('btnLoeschenNein').onclick = () => { $('themaRueckfrage').hidden = true; };
   $('btnLoeschenJa').onclick = () => themaSpeichern(true);
   // zurück ins Fenster: Themen anderer PCs übernehmen
@@ -2973,7 +3002,7 @@ function verdrahten() {
     if (!S.form) themenLaden(false);
     if (!S.abs.form) { const stufe = S.abs.stufe; await absatzDateienLaden(); await maLaden(); if (stufe !== S.abs.stufe) absaetzeNeu(true); else absaetzeZeigen(); }
   });
-  window.addEventListener('beforeunload', e => { if (L.aktiv && S.schreiben) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', e => { if (L.aktiv && S.schreiben && (L.art !== 'pruefen' || Object.values(S.aend).some(a => a.weg.length || Object.keys(a.neu).length))) { e.preventDefault(); e.returnValue = ''; } });
 }
 verdrahten();
 window.LexiKit = { S, L, einlesen, speichern, archivWechseln, version: APP_VERSION };   // für Tests

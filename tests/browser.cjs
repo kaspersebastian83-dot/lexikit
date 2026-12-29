@@ -73,7 +73,7 @@ const b64 = x => (Buffer.isBuffer(x) ? x : Buffer.from(String(x))).toString('bas
     assert.equal((await page.textContent('#mehr summary')).trim(), 'Mehr …');
     assert.equal(await page.textContent('#lnkRueck'), '💬 Rückmeldung ↗');
     assert.match(await page.getAttribute('#lnkRueck', 'title'), /^Fehler oder Wunsch melden – /);
-    assert.equal(await page.getAttribute('#lnkRueck', 'href'), '../rueckmeldung/?app=lexikit&version=0.4.2');
+    assert.equal(await page.getAttribute('#lnkRueck', 'href'), '../rueckmeldung/?app=lexikit&version=0.4.3');
     assert.equal(await page.getAttribute('#lnkRueck', 'target'), 'rueckmeldung');
     await page.evaluate(H);
     for (const [pfad, inhalt] of Object.entries(archiv())) {
@@ -657,6 +657,28 @@ const b64 = x => (Buffer.isBuffer(x) ? x : Buffer.from(String(x))).toString('bas
       const lx3 = Object.keys(await p.evaluate(() => __liste())).filter(k => k.startsWith('_LexiKit/')).sort();
       assert.deepEqual(lx3, ['_LexiKit/lexikit-einstellungen.json', '_LexiKit/lexikit-index-2022.json', '_LexiKit/lexikit-index-2023.json', '_LexiKit/lexikit-index-2024.json', '_LexiKit/lexikit-index-2025.json', '_LexiKit/lexikit-index-2026.json', '_LexiKit/lexikit-kopien.json', '_LexiKit/lexikit-markierungen.json', '_LexiKit/lexikit-themen.json']);
       for (const k of lx3.filter(k => /index/.test(k))) { const j = await p.evaluate(q => __lies(q), k); assert.equal(JSON.parse(j).version, 1); for (const v of ['Tobias', 'Probe Versicherung', '55-1234567', 'Gisela', '"_d"']) assert.ok(!j.includes(v), k + ': ' + v); }
+      // 0.4.3: Speichern und Einlesen verlieren nichts
+      {
+        const r = await p.evaluate(async () => {
+          const { S, L, speichern, einlesen } = LexiKit, aus = {}, alt = [...S.berichte.values()].find(b => !b.fehler), datei = `_LexiKit/lexikit-index-${alt.jahr}.json`;
+          const neu = n => { const e = Object.assign({}, alt, { pfad: alt.pfad + n, gelesenAm: new Date().toISOString() }); S.berichte.set(e.pfad, e); (S.aend[e.jahr] = S.aend[e.jahr] || { neu: {}, weg: [] }).neu[e.pfad] = e; return e.pfad; };
+          // B wird gelesen, während A gerade geschrieben wird
+          const cw = FileSystemFileHandle.prototype.createWritable; let los; const schreibt = new Promise(r => { los = r; });
+          FileSystemFileHandle.prototype.createWritable = async function () { los(); await new Promise(r => setTimeout(r, 100)); return cw.apply(this, arguments); };
+          const a = neu('A'), s = speichern(); await schreibt; const b = neu('B'); await s; FileSystemFileHandle.prototype.createWritable = cw;
+          aus.bBleibt = S.berichte.has(b); await speichern();
+          const platte = JSON.parse(await __lies(datei)).berichte; aus.beide = !!platte[a] && !!platte[b];
+          // Archiv zeigt keinen Projektordner: Index bleibt, „unterbrochen“ statt „fertig“
+          const n = S.berichte.size; S.archiv.entries = async function* () {}; await einlesen({ alle: false, zeigen: true }); delete S.archiv.entries;
+          aus.leer = [S.berichte.size === n, document.getElementById('einTitel').textContent, document.getElementById('btnWeiter').hidden];
+          // eine Datei ist gerade nicht lesbar: der gelesene Text bleibt
+          await __schreib(alt.pfad, btoa('halb kopiert')); await einlesen({ alle: false, zeigen: true });
+          aus.halb = [!!S.berichte.get(alt.pfad).abschnitte, L.fehler.length, document.getElementById('einTitel').textContent];
+          return aus;
+        });
+        assert.deepEqual(r, { bBleibt: true, beide: true, leer: [true, 'Einlesen unterbrochen', false], halb: [true, 1, 'Einlesen fertig'] });
+        await p.click('#btnSchonSuchen'); await p.waitForSelector('#absaetze .ab-zeile');
+      }
       // Archiv wechseln, während ein Kopier-Zähler noch geschrieben wird (Codex-Hinweis PR #4): er landet im alten _LexiKit, nicht im neuen
       await p.evaluate(async ([pr, b]) => {
         const a2 = await (await navigator.storage.getDirectory()).getDirectoryHandle('Archiv3', { create: true });
