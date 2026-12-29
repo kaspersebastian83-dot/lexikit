@@ -627,5 +627,14 @@ let n = 0; const test = async (name, f) => { await f(); n++; console.log('ok', n
     assert.equal(d.map(x => x.t).join(''), AB.T1, 'Text bleibt vollständig');
     assert.deepEqual(K.wortUnterschiede('Die Flächen sind trocken abzusaugen und anschließend feucht zu reinigen.', 'Die Flächen sind zunächst trocken abzusaugen.').filter(x => x.anders).map(x => x.t), ['und anschließend feucht zu reinigen.']);
   });
+  await test('0.4.3: „Am Markt 5“, Fachwort als Name, offenes Anführungszeichen, „erfolgte nicht“, Einzahl/Mehrzahl', async () => {
+    const kopf = [{ key: 'VN', art: 'name', zeilen: [{ t: 'Hans Schimmel', tab: false }] }, { key: 'Risikoort', art: 'adresse', zeilen: [{ t: 'Am Markt 5', tab: false }] }];
+    const r = K.absatzErsetzen('Bei Schimmel, Am Markt 5, ist der Stand am Markt zu reinigen; am Markt 5 zuerst.', kopf, '', ['schimmel']);
+    assert.equal(r.t, 'Bei Schimmel, [Risikoort], ist der Stand am Markt zu reinigen; [Risikoort] zuerst.'); assert.deepEqual(r.bleibt, ['Schimmel']);
+    assert.deepEqual(K.woerterAus('"nasse Asche'), ['nasse', 'Asche']); assert.deepEqual(K.woerterAus('"nasse Asche" Halle'), ['nasse Asche', 'Halle']);
+    assert.equal(K.untersuchtImSatz('Eine Untersuchung auf Asbest erfolgte nicht.', false), null);
+    const fall = (n, art) => ({ jahr: 2026, params: {}, tags: [{ n, art }], deutsch: [{ form: '' }], klassen: [] });
+    assert.deepEqual(K.profilBauen([fall(1, 'Wischprobe'), fall(3, 'Wischproben')]).proben, [{ art: 'Wischproben', von: 1, bis: 3, faelle: 2 }]);
+  });
   console.log(`\nKern: ${n} Prüfungen bestanden`);
 })().catch(e => { console.error(e); process.exit(1); });
